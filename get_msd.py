@@ -27,9 +27,10 @@ def getMSDTensor(r):
         msds[i,5] = np.mean(diffs_y*diffs_z)
     return msds
 
-beta = 0.01
+beta =1e-5
+N = 15000
 fene = False
-input_file = f"data/test_dumbbells_thermal_beta_{beta}_fene_{fene}/trajectory.gsd"
+input_file = f"data/test_dumbbells_N_{N}_thermal_beta_{beta}_fene_{fene}/trajectory.gsd"
 
 def main(): 
     # Load the trajectory of the last particle
@@ -42,15 +43,16 @@ def main():
     msd_tensor = getMSDTensor(traj_colloid)
 
     # Save the MSD tensor to a file
-    output_file = f"data/test_dumbbells_thermal_beta_{beta}_fene_{fene}/msd_tensor.npy"
+    output_file = f"data/test_dumbbells_N_{N}_thermal_beta_{beta}_fene_{fene}/msd_tensor.npy"
     np.save(output_file, msd_tensor)
     print(f"MSD tensor saved to {output_file}")
 
+    sampletimes = np.arange(len(msd_tensor)) * 1e-6 * 10000  # Assuming dt=1e-6 and samplerate=10000
     # Plot the MSD tensor components
     plt.figure(figsize=(10, 6))
-    plt.plot(msd_tensor[:, 0], label='MSD_xx')
-    plt.plot(msd_tensor[:, 1], label='MSD_yy')
-    plt.plot(msd_tensor[:, 2], label='MSD_zz')
+    plt.plot(sampletimes, msd_tensor[:, 0], label='MSD_xx')
+    plt.plot(sampletimes, msd_tensor[:, 1], label='MSD_yy')
+    plt.plot(sampletimes, msd_tensor[:, 2], label='MSD_zz')
     # plt.plot(msd_tensor[:, 3], label='MSD_xy')
     # plt.plot(msd_tensor[:, 4], label='MSD_xz')
     # plt.plot(msd_tensor[:, 5], label='MSD_yz')
@@ -61,7 +63,7 @@ def main():
     # plt.yscale('log')
     plt.legend()
     plt.grid()
-    plt.savefig(f"data/test_dumbbells_thermal_beta_{beta}_fene_{fene}/msd_tensor_plot.png")
+    plt.savefig(f"data/test_dumbbells_N_{N}_thermal_beta_{beta}_fene_{fene}/msd_tensor_plot.png")
     plt.show()
     return
 

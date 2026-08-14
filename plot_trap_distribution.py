@@ -22,8 +22,9 @@ from test_sim_dumbbells_thermal import (
 
 # --- locate the run and load the parameters it saved (test_sim_dumbbells_thermal.main) ---
 fene = False
-beta = 0.01                         # selects the run directory
-data_save_dir = f"data/test_dumbbells_thermal_beta_{beta}_fene_{fene}"
+beta = 1e-5                         # selects the run directory
+N = 15000
+data_save_dir = f"data/test_dumbbells_N_{N}_thermal_beta_{beta}_fene_{fene}"
 config_dir = f"{data_save_dir}/config"
 drop_transient = 0.0               # discard this leading fraction (relax from r=0 start)
 
@@ -42,6 +43,8 @@ ktrap = params["ktrap"]
 N_trapped = params["N_trapped"]    # trailing particles that are trapped colloids
 box = params.get("box", None)
 
+print(f"loaded {data_save_dir}/params.pkl: kT={kT:g}, ktrap={ktrap:g}, "
+      f"N_trapped={N_trapped}, box={box}")
 
 def measured_displacements():
     """Colloid displacement components and radial displacement (transient dropped)."""
@@ -62,7 +65,7 @@ def main():
     xhi = max(abs(comps).max() * 1.05, 4.0 * sigma)
     xg = np.linspace(-xhi, xhi, 400)
     gauss = np.exp(-xg**2 / (2.0 * sigma**2)) / np.sqrt(2.0 * np.pi * sigma**2)
-    axc.hist(comps, bins=40, range=(-xhi, xhi), density=True,
+    axc.hist(comps, bins=100, range=(-xhi, xhi), density=True,
              color="0.75", edgecolor="0.4", alpha=0.9,
              label=f"simulation (n={comps.size})")
     axc.plot(xg, gauss, color="C3", lw=2.4,
@@ -85,8 +88,8 @@ def main():
              label=f"simulation (n={r.size})")
     axr.plot(rr, P, color="C3", lw=2.4,
              label=r"theory  $P(r)\propto r^{2}e^{-k_{\rm trap} r^{2}/2k_BT}$")
-    axr.plot(rr, G, color="C0", lw=1.6, ls="--",
-             label=r"Boltzmann factor $e^{-k_{\rm trap} r^{2}/2k_BT}$ (no $r^{2}$)")
+    # axr.plot(rr, G, color="C0", lw=1.6, ls="--",
+    #          label=r"Boltzmann factor $e^{-k_{\rm trap} r^{2}/2k_BT}$ (no $r^{2}$)")
     axr.axvline(r.mean(), color="C3", ls="-.", lw=1.2,
                 label=fr"$\langle r\rangle_{{\rm sim}}={r.mean():.3g}$ (theory {r_mean:.3g})")
     axr.set_xlabel(r"radial displacement $r=|x-x_{\rm trap}|$")

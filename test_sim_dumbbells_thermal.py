@@ -174,6 +174,12 @@ def sample_initial_config(N_dumbbell, r0, kbond, kT, colloid_radius=1.0, box=Non
     return conf
 
 
+def data_dir_for(N_dumbbell, beta, fene=False):
+    """Canonical data directory for a run (single source of truth for the naming used by
+    main() and restarts). Depends only on the path-determining specs."""
+    return f'data/test_dumbbells_N_{N_dumbbell}_thermal_beta_{beta}_fene_{fene}'
+
+
 def build_bond_ids(N_dumbbell):
     """Intra-dumbbell bonds: dumbbell d bonds beads (2d, 2d+1)."""
     bond_ids = np.zeros((2, N_dumbbell), dtype=int)
@@ -477,7 +483,7 @@ def main(beta=0.1, dt=0.001, tmax=25.0, samplerate=None, run=True, box=None,
     tau = 1000
     kT = 1.0
     epsilon = 1.0                              # WCA excluded-volume energy scale
-    ktrap = 1.0                                # harmonic trap holding the colloid at the origin
+    ktrap = 5.0                                # harmonic trap holding the colloid at the origin
     fene = False
     # Monomer-monomer WCA cutoff (matches C++ rcuts[0] = 2^(1/6) * sigma[0],
     # sigma[0] = 2*beta): initialize distinct dumbbells at least this far apart so no
@@ -486,7 +492,7 @@ def main(beta=0.1, dt=0.001, tmax=25.0, samplerate=None, run=True, box=None,
     conf = sample_initial_config(N_dumbbell, r0, kbond, kT, box=box, min_sep=mono_cut)
     bond_ids = build_bond_ids(N_dumbbell)
 
-    data_save_dir = f'data/test_dumbbells_N_{N_dumbbell}_thermal_beta_{beta}_fene_{fene}'
+    data_save_dir = data_dir_for(N_dumbbell, beta, fene)
     data_config_dir = os.path.join(data_save_dir, 'config')
     if run:
         if os.path.exists(data_config_dir):
@@ -525,7 +531,7 @@ def main(beta=0.1, dt=0.001, tmax=25.0, samplerate=None, run=True, box=None,
         )
         sim.trap_info(ktrap, 0.0, tmax, weaken_trap=-1)
         sim.initial_configuration(conf.flatten())
-        sim.set_warn_neg_eig(False)
+        sim.set_warn_neg_eig(True)
         sim.run()
 
     # Analyze bond displacements (undriven dumbbells: no drift)
@@ -574,7 +580,7 @@ def restart_run(data_save_dir, tmax, analyze=True):
     )
     sim.trap_info(p["ktrap"], 0.0, tmax, weaken_trap=p["weaken_trap"])
     sim.initial_configuration(last_frame.flatten(), last_q.flatten())
-    sim.set_warn_neg_eig(False)
+    sim.set_warn_neg_eig(True)
     sim.run()
 
     if analyze:
@@ -585,16 +591,26 @@ def restart_run(data_save_dir, tmax, analyze=True):
 
 
 if __name__ == "__main__":
-    dt = 0.00001
-    samplerate = 1000    # sample every 0.1 time units (fine enough to resolve the
-                         # trap's ~2-time-unit relaxation time for the autocorrelation
-                         # correction in trap_statistics)
-    beta = 0.01
-    # 1 dumbbell + 1 trapped colloid, run long enough (tmax=500, i.e. ~250 trap
-    # relaxation times at ktrap=1) to get solid trap statistics: ~100+ effective
-    # independent samples per axis after the autocorrelation correction, rather
-    # than the ~10-50 you get from a much shorter run. kbond=1 (soft bond) keeps
-    # dt=0.001 stable without needing the stiff-bond dt=1e-5 regime.
-    main(beta=beta, dt=dt, samplerate=samplerate, tmax=5.0, box=[10,10,10],
-         N_dumbbell=15000, kbond=1.0)
+    # Current simulation specifications. These identify the run to resume: the data directory
+    # depends only on (N_dumbbell, beta, fene), and restart_run() reloads dt/samplerate/box/kbond
+    # and every engine flag from that run's params.pkl -- so only the path-determining specs and
+    # the target end time need to be set here.
+    # beta = 0.01
+    beta = 1e-5
+    # N_dumbbell = 15000
+    N_dumbbell = 15000
+    tmax = 5.0           # absolute end time; the run resumes from the last saved frame up to here
+
+    ### Fresh run (bootstrap a new trajectory from scratch; wipes and recreates the config dir).
+    # Uncomment to start over instead of resuming:
+    dt = 1e-6
+    samplerate = 10000   # sample every 0.1 time units (fine enough to resolve the trap's
+                         # ~2-time-unit relaxation time for the autocorrelation correction).
+    main(beta=beta, dt=dt, samplerate=samplerate, tmax=tmax, box=[8,8,8],
+         N_dumbbell=N_dumbbell, kbond=1.0)
+
+    # Resume from the last simulated frame of the matching run (reads params.pkl for all engine
+    # settings; the trap stays at the origin and the colloid orientation is restored).
+    # data_save_dir = data_dir_for(N_dumbbell=N_dumbbell, beta=beta)
+    # restart_run(data_save_dir, tmax=tmax)
 

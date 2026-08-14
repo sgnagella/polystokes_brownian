@@ -15,8 +15,9 @@ from test_sim_dumbbells_thermal import read_trajectory, equilibrium_length_stats
 
 # --- locate the run and load the parameters it saved (test_sim_dumbbells_thermal.main) ---
 fene = False
-beta = 0.01                         # selects the run directory
-data_save_dir = f"data/test_dumbbells_thermal_beta_{beta}_fene_{fene}"
+N = 15000
+beta = 1e-5                         # selects the run directory
+data_save_dir = f"data/test_dumbbells_N_{N}_thermal_beta_{beta}_fene_{fene}"
 config_dir = f"{data_save_dir}/config"
 
 trapz = getattr(np, "trapezoid", getattr(np, "trapz", None))  # NumPy 2.0 renamed trapz
@@ -25,6 +26,7 @@ trapz = getattr(np, "trapezoid", getattr(np, "trapz", None))  # NumPy 2.0 rename
 def _load_params():
     """Load the simulation parameters pickled by test_sim_dumbbells_thermal.main."""
     with open(f"{data_save_dir}/params.pkl", "rb") as f:
+        print(f"loaded {data_save_dir}/params.pkl")
         return pickle.load(f)
 
 
@@ -32,9 +34,12 @@ params = _load_params()
 kbond = params["kbond"]
 kT = params["kT"]
 r0 = params["r0"]
+dt = params["dt"]
 N_dumbbell = params["N_poly"]      # dumbbells are the "polymer chains" in the sim params
 box = params.get("box", None)
 
+print(f"loaded {data_save_dir}/params.pkl: kbond={kbond:g}, kT={kT:g}, "
+      f"r0={r0:g}, dt={dt:g}, N_dumbbell={N_dumbbell}, box={box}")
 
 def measured_bond_lengths(drop_transient=True):
     times, traj = read_trajectory(config_dir)
@@ -42,12 +47,12 @@ def measured_bond_lengths(drop_transient=True):
     b = minimum_image(b, box)                      # nearest image under PBC (no-op if unbounded)
     L = np.linalg.norm(b, axis=-1)                 # (frames, N_dumbbell)
     if drop_transient:                             # first frame ~ t=0 is pre-equilibrium
-        L = L[times >= 0.5]
+        L = L[times > dt]
     return L.ravel()
 
 
 def main(data_save_dir):
-    L = measured_bond_lengths()
+    L = measured_bond_lengths(drop_transient=False)
     n = L.size
 
     rmax = max(L.max() * 1.05, r0 + 6 * np.sqrt(kT / kbond))
@@ -69,8 +74,8 @@ def main(data_save_dir):
             label=f"simulation (n={n})")
     ax.plot(r, P, color="C3", lw=2.4,
             label=r"theory  $P(r)\propto r^{2}e^{-V/k_BT}$")
-    ax.plot(r, G, color="C0", lw=1.6, ls="--",
-            label=r"Boltzmann factor $e^{-V/k_BT}$ (no $r^{2}$)")
+    # ax.plot(r, G, color="C0", lw=1.6, ls="--",
+    #         label=r"Boltzmann factor $e^{-V/k_BT}$ (no $r^{2}$)")
 
     ax.axvline(r0, color="k", ls=":", lw=1.2)
     ax.text(r0, ax.get_ylim()[1] * 0.92, r"  $r_0$", ha="left", va="top")
